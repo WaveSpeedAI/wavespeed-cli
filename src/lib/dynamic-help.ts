@@ -6,6 +6,7 @@
 import chalk from 'chalk';
 import { fetchModels, LiveModel } from './api.js';
 import { findAlias } from './config.js';
+import { isMediaField } from './local-files.js';
 
 interface SchemaProp {
   type?: string | string[];
@@ -179,7 +180,7 @@ export async function printDynamicRunHelp(token: string): Promise<void> {
       if (p?.default !== undefined) return `-i ${n}=${JSON.stringify(p.default)}`;
       if (p?.enum?.length) return `-i ${n}=${JSON.stringify(p.enum[0])}`;
       if (n.includes('prompt')) return `-i ${n}="…"`;
-      if (n.includes('image') || n.includes('url')) return `-i ${n}="<url>"`;
+      if (isMediaField(p)) return `-i ${n}="<url>"`;
       return `-i ${n}="…"`;
     })
     .join(' ');
