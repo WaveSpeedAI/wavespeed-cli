@@ -46,7 +46,10 @@ export function beyondWindow(since: string, until?: string): boolean {
 function firstOutput(item: HistoryItem): string {
   const out = item.outputs?.[0];
   if (typeof out === 'string') return describeOutput(out);
-  return '';
+  if (out === undefined || out === null) return '';
+  // A JSON result: a one-line preview, `wavespeed show <id>` prints it in full.
+  const json = JSON.stringify(out);
+  return json.length > 60 ? json.slice(0, 60) + '…' : json;
 }
 
 export function registerHistory(program: Command): void {

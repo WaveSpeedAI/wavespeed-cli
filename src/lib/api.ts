@@ -224,6 +224,8 @@ export interface HistoryItem {
   model: string;
   status: string;
   outputs?: (string | Record<string, unknown>)[];
+  /** Structured information about the outputs (e.g. which file is which track); absent for most models. */
+  details?: Record<string, unknown>;
   inputs?: Record<string, unknown>;
   input?: Record<string, unknown>;
   created_at: string;
@@ -381,6 +383,8 @@ export interface SubmitResult {
   id: string;
   status: string;
   outputs?: (string | Record<string, unknown>)[];
+  /** Structured information about the outputs (e.g. which file is which track); absent for most models. */
+  details?: Record<string, unknown>;
   error?: string;
   urls?: { get?: string };
   model?: string;

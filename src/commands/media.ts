@@ -116,16 +116,16 @@ async function execute(prompt: string, opts: Common, build: (args: Record<string
     }
     spinner.succeed(`Done in ${Math.floor((Date.now() - startedAt) / 1000)}s.`);
 
-    const urls = ((result.outputs ?? []) as unknown[]).filter((u): u is string => typeof u === 'string');
+    const urls = (result.outputs ?? []) as unknown[];
     let saved: string[] = [];
     const dl = downloadOptsFromFlag(opts.download, { model: plan.modelId, prompt, outputDir: opts.outputDir });
-    if (urls.length > 0 && dl) saved = await downloadOutputs(urls, dl);
+    if (urls.length > 0 && dl) saved = await downloadOutputs(urls, { ...dl, onSkip: (n) => console.error(chalk.gray(n)) });
     if (isJsonMode()) {
-      emitJson({ id, model: plan.modelId, label: plan.label, mode: plan.mode, prompt, outputs: urls, saved, notes: plan.notes, estimate, elapsed_ms: Date.now() - startedAt, raw: result });
+      emitJson({ id, model: plan.modelId, label: plan.label, mode: plan.mode, prompt, outputs: urls, details: result.details, saved, notes: plan.notes, estimate, elapsed_ms: Date.now() - startedAt, raw: result });
       return;
     }
     if (urls.length === 0) log(chalk.yellow('No output URLs in response.'));
-    else printOutputs(saved, urls);
+    else printOutputs(saved, urls, result.details);
   } catch (err: any) {
     const message = err.message ?? String(err);
     spinner.fail(message);

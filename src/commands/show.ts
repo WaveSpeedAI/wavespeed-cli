@@ -19,9 +19,7 @@ function formatTime(iso: string): string {
  * `extra` is merged into the JSON output.
  */
 export async function renderPrediction(item: HistoryItem, id: string, opts: any, extra: Record<string, unknown> = {}): Promise<void> {
-  const urls: string[] = Array.isArray(item.outputs)
-    ? item.outputs.filter((o): o is string => typeof o === 'string')
-    : [];
+  const outputs = Array.isArray(item.outputs) ? item.outputs : [];
 
   let saved: string[] = [];
   const dlOpts = downloadOptsFromFlag(opts.download, {
@@ -34,10 +32,14 @@ export async function renderPrediction(item: HistoryItem, id: string, opts: any,
           : undefined,
     outputDir: opts.outputDir,
   });
-  if (urls.length > 0 && dlOpts) {
+  if (outputs.length > 0 && dlOpts) {
     const dl = !opts.json ? ora('Downloading…').start() : null;
-    saved = await downloadOutputs(urls, dlOpts);
-    dl?.succeed(`Saved ${saved.length} file${saved.length > 1 ? 's' : ''}.`);
+    // Text and JSON results are not files: noted, never a failure.
+    const notes: string[] = [];
+    saved = await downloadOutputs(outputs, { ...dlOpts, onSkip: (n) => notes.push(n) });
+    if (saved.length > 0) dl?.succeed(`Saved ${saved.length} file${saved.length > 1 ? 's' : ''}.`);
+    else dl?.stop();
+    for (const n of notes) console.error(chalk.gray(n));
   }
 
   if (opts.json) {
@@ -62,7 +64,7 @@ export async function renderPrediction(item: HistoryItem, id: string, opts: any,
   if (item.error) console.log('  ' + chalk.gray('error:    ') + chalk.red(item.error));
   else if (unavailable) console.log('  ' + chalk.gray('note:     ') + chalk.yellow(unavailable));
 
-  if (urls.length > 0) printOutputs(saved, urls);
+  if (outputs.length > 0) printOutputs(saved, outputs, item.details);
   else console.log('\n  ' + chalk.gray('(no outputs)') + '\n');
 }
 

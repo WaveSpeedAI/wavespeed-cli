@@ -70,6 +70,11 @@ function inlineBytes(value: string, fallbackExt: string): { buf: Buffer; ext: st
   return { buf, ext: extFromBytes(buf, fallbackExt) };
 }
 
+/** True for an output that is a file (a URL or inline data); text and JSON results are not. */
+export function isFileOutput(value: unknown): value is string {
+  return typeof value === 'string' && (isHttpUrl(value) || DATA_URI_RE.test(value) || isBase64Output(value));
+}
+
 /** Short label for an output: URLs as-is, inline data summarised instead of dumped. */
 export function describeOutput(value: string): string {
   if (isHttpUrl(value)) return value;
@@ -109,6 +114,11 @@ export interface DownloadOptions {
    *   "{stamp}-{slug}-{index}.{ext}"
    */
   template?: string;
+  /**
+   * When set, an output that is not a file (a text or JSON result) is skipped
+   * and reported here with a one-line note. Without it such an output throws.
+   */
+  onSkip?: (note: string) => void;
 }
 
 function renderTemplate(tpl: string, vars: Record<string, string>): string {
@@ -116,7 +126,7 @@ function renderTemplate(tpl: string, vars: Record<string, string>): string {
 }
 
 export async function downloadOutputs(
-  urls: string[],
+  urls: unknown[],
   opts: DownloadOptions = {},
 ): Promise<string[]> {
   const baseDir = path.resolve(opts.outputDir || resolveOutputDir());
@@ -125,7 +135,12 @@ export async function downloadOutputs(
   const saved: string[] = [];
 
   for (let i = 0; i < urls.length; i++) {
-    const url = urls[i];
+    const item = urls[i];
+    if (opts.onSkip && !isFileOutput(item)) {
+      opts.onSkip(`Output ${i + 1} is ${typeof item === 'string' ? 'text' : 'JSON'}, not a file: nothing to download.`);
+      continue;
+    }
+    const url = typeof item === 'string' ? item : JSON.stringify(item);
     const inline = isHttpUrl(url) ? null : inlineBytes(url, opts.ext || 'bin');
     const ext = inline ? inline.ext : extFromUrl(url, opts.ext || 'bin');
     let filepath: string;
@@ -170,14 +185,31 @@ export async function downloadOutputs(
   return saved;
 }
 
-export function printOutputs(saved: string[], remote: string[]): void {
+/**
+ * Print a prediction's result: file outputs as URLs, a text output as it is,
+ * a JSON output as pretty JSON, then `details` when the API sent it.
+ */
+export function printOutputs(saved: string[], outputs: unknown[], details?: unknown): void {
+  const remote = outputs.filter(isFileOutput);
   console.log();
   if (saved.length) {
     console.log(chalk.green('Saved:'));
     for (const f of saved) console.log('  ' + chalk.cyan(path.relative(process.cwd(), f)));
     console.log();
   }
-  console.log(chalk.gray(saved.length ? 'Source URLs:' : 'URLs:'));
-  for (const u of remote) console.log('  ' + chalk.cyan(describeOutput(u)));
-  console.log();
+  if (remote.length) {
+    console.log(chalk.gray(saved.length ? 'Source URLs:' : 'URLs:'));
+    for (const u of remote) console.log('  ' + chalk.cyan(describeOutput(u)));
+    console.log();
+  }
+  for (const o of outputs) {
+    if (isFileOutput(o)) continue;
+    console.log(typeof o === 'string' ? o : JSON.stringify(o, null, 2));
+    console.log();
+  }
+  if (details !== undefined && details !== null) {
+    console.log(chalk.gray('details:'));
+    console.log(JSON.stringify(details, null, 2));
+    console.log();
+  }
 }

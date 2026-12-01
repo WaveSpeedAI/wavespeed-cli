@@ -14,11 +14,10 @@ import { emitJson, emitJsonError, isJsonMode, log, setJsonMode } from '../lib/lo
 import { downloadOptsFromFlag } from '../lib/download-flag.js';
 import { resolveModelToken } from '../lib/config.js';
 
-function extractUrls(output: any): string[] {
+// Every output item as the API sent it: file URLs, a text result, or a JSON result.
+function extractOutputs(output: any): unknown[] {
   if (!output) return [];
-  if (Array.isArray(output.outputs)) {
-    return output.outputs.filter((u: any) => typeof u === 'string');
-  }
+  if (Array.isArray(output.outputs)) return output.outputs;
   if (typeof output.url === 'string') return [output.url];
   return [];
 }
@@ -257,7 +256,7 @@ export function registerRun(program: Command): void {
         if (predictionId) process.removeListener('SIGINT', abortNote);
       }
 
-      const urls = extractUrls(result);
+      const urls = extractOutputs(result);
       let saved: string[] = [];
 
       const dlOpts = downloadOptsFromFlag(opts.download, {
@@ -268,9 +267,13 @@ export function registerRun(program: Command): void {
       if (urls.length > 0 && dlOpts) {
         const dlSpinner = ora('Downloading outputs…');
         if (!isJsonMode()) dlSpinner.start();
+        // Text and JSON results are not files: noted, never a failure.
+        const notes: string[] = [];
         try {
-          saved = await downloadOutputs(urls, dlOpts);
-          dlSpinner.succeed(`Saved ${saved.length} file${saved.length > 1 ? 's' : ''}.`);
+          saved = await downloadOutputs(urls, { ...dlOpts, onSkip: (n) => notes.push(n) });
+          if (saved.length > 0) dlSpinner.succeed(`Saved ${saved.length} file${saved.length > 1 ? 's' : ''}.`);
+          else dlSpinner.stop();
+          for (const n of notes) console.error(chalk.gray(n));
         } catch (err: any) {
           dlSpinner.fail(err.message ?? String(err));
         }
@@ -282,6 +285,7 @@ export function registerRun(program: Command): void {
           model,
           prompt: typeof input.prompt === 'string' ? input.prompt : undefined,
           outputs: urls,
+          details: result?.details,
           saved,
           elapsed_ms: Date.now() - startedAt,
           raw: result,
@@ -294,6 +298,6 @@ export function registerRun(program: Command): void {
         log(JSON.stringify(result, null, 2));
         return;
       }
-      printOutputs(saved, urls);
+      printOutputs(saved, urls, result?.details);
     });
 }
