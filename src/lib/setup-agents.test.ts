@@ -290,3 +290,11 @@ describe('gemini', () => {
     ]);
   });
 });
+
+describe('antigravity', () => {
+  it('switches agy to the Gemini API and points it at the gateway through its environment', async () => {
+    const { antigravityEdits, antigravityEnv, applyJson } = await import('./setup-agents.js');
+    expect(applyJson({ theme: 'dark' }, antigravityEdits()).doc).toEqual({ theme: 'dark', modelProvider: 'gemini' });
+    expect(antigravityEnv('k')).toEqual({ GEMINI_API_KEY: 'k', GOOGLE_GEMINI_BASE_URL: 'https://llm.wavespeed.ai' });
+  });
+});

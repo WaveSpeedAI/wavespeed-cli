@@ -619,6 +619,19 @@ export function applyCodexToml(text: string, model: string): string {
   return [...top, body, ...tail].join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+// ---------- Antigravity CLI (agy): Gemini API mode, key and base URL from the environment ----------
+
+/** agy has no config key for the endpoint or the key: it reads them from its environment. */
+export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-3.8-flash';
+export function antigravityEnv(apiKey: string): Record<string, string> {
+  return { GEMINI_API_KEY: apiKey, GOOGLE_GEMINI_BASE_URL: CLAUDE_BASE_URL };
+}
+
+/** Switches agy from Google sign-in to the Gemini API; agy keeps its own model list (pick one with /model). */
+export function antigravityEdits(): JsonEdit[] {
+  return [{ path: ['modelProvider'], value: 'gemini' }];
+}
+
 // ---------- Gemini CLI (managed block in ~/.gemini/.env + two keys in settings.json) ----------
 
 const ENV_OPEN = '# >>> wavespeed (managed by `wavespeed setup`) >>>';

@@ -11,13 +11,13 @@ import { getApiKey, userConfig } from '../lib/config.js';
 import { clientAttributionHeaders } from '../lib/client-headers.js';
 import { emitJson, emitJsonError, info, setJsonMode } from '../lib/log.js';
 import {
-  DEFAULT_MODEL, KEY_ENV, LLM_BASE_URL, HermesPrevious, JsonPrevious, SeqPrevious,
-  aiderValues, applyCodexToml, applyContinueYaml, applyDshPatch, applyHermesYaml, applyGeminiEnv, applyJson, applyYamlScalars, claudeEdits, crushEdits, droidEdits, geminiEdits,
+  CLAUDE_BASE_URL, DEFAULT_MODEL, KEY_ENV, LLM_BASE_URL, HermesPrevious, JsonPrevious, SeqPrevious,
+  aiderValues, applyCodexToml, applyContinueYaml, applyDshPatch, applyHermesYaml, applyGeminiEnv, applyJson, applyYamlScalars, antigravityEdits, antigravityEnv, ANTIGRAVITY_DEFAULT_MODEL, claudeEdits, crushEdits, droidEdits, geminiEdits,
   gooseProviderFile, goosePlainValues, miniAgentValues, openclawEdits, opencodeEdits, qwenEdits,
   revertCodexToml, revertContinueYaml, revertDshPatch, revertGeminiEnv, revertHermesYaml, revertJson, revertYamlScalars, validateModel,
 } from '../lib/setup-agents.js';
 
-type AgentId = 'claude' | 'codex' | 'opencode' | 'openclaw' | 'hermes' | 'cline' | 'qwen' | 'miniagent' | 'kilo' | 'droid' | 'crush' | 'aider' | 'continue' | 'goose' | 'dsh' | 'gemini';
+type AgentId = 'claude' | 'codex' | 'opencode' | 'openclaw' | 'hermes' | 'cline' | 'qwen' | 'miniagent' | 'kilo' | 'droid' | 'crush' | 'aider' | 'continue' | 'goose' | 'dsh' | 'gemini' | 'antigravity';
 
 interface Agent {
   id: AgentId;
@@ -40,6 +40,8 @@ const AGENTS: Agent[] = [
   { id: 'claude', name: 'Claude Code', file: path.join(home, '.claude', 'settings.json'), command: 'claude', kind: 'json', keyInFile: true },
   // Gemini CLI reads the base URL and key from ~/.gemini/.env (trusted folders only); the model and auth type live in settings.json.
   { id: 'gemini', name: 'Gemini CLI', file: path.join(home, '.gemini', '.env'), command: 'gemini', kind: 'gemini', keyInFile: true },
+  // agy reads only modelProvider from this file; the key and base URL come from its environment.
+  { id: 'antigravity', name: 'Antigravity CLI', file: path.join(home, '.gemini', 'antigravity-cli', 'settings.json'), command: 'agy', kind: 'json', keyInFile: false },
   { id: 'opencode', name: 'OpenCode', file: path.join(home, '.config', 'opencode', 'opencode.json'), command: 'opencode', kind: 'json', keyInFile: false },
   { id: 'openclaw', name: 'OpenClaw', file: path.join(home, '.openclaw', 'openclaw.json'), command: 'openclaw', kind: 'json5', keyInFile: false },
   { id: 'hermes', name: 'Hermes', file: path.join(home, '.hermes', 'config.yaml'), command: 'hermes', kind: 'yaml', keyInFile: false },
@@ -89,6 +91,26 @@ export async function selfCheck(apiKey: string, model: string): Promise<{ ok: bo
   }
 }
 
+/** One streamed generateContent on the native Gemini route, under the model name agy itself sends. */
+export async function geminiNativeCheck(apiKey: string, model: string): Promise<{ ok: boolean; detail: string }> {
+  const base = process.env.WAVESPEED_LLM_GEMINI_BASE_URL || CLAUDE_BASE_URL;
+  try {
+    const res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey, ...clientAttributionHeaders() },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word READY.' }] }] }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}: ${(await res.text()).slice(0, 200)}` };
+    const chunks = (await res.text()).split('\n').filter((l) => l.startsWith('data: '));
+    if (chunks.length === 0) return { ok: false, detail: 'stream returned no data' };
+    if (chunks.some((l) => l.includes('"error"'))) return { ok: false, detail: 'stream contained an error' };
+    return { ok: true, detail: `${chunks.length} stream chunks` };
+  } catch (err: any) {
+    return { ok: false, detail: err.message ?? String(err) };
+  }
+}
+
 function readJson(file: string, json5 = false): Record<string, unknown> {
   if (!fs.existsSync(file)) return {};
   const raw = fs.readFileSync(file, 'utf8');
@@ -120,7 +142,7 @@ function envHint(): string {
 export function registerSetup(program: Command): void {
   program
     .command('setup [agent]')
-    .description('Point a coding agent (claude, codex, opencode, openclaw, hermes, cline, qwen, miniagent, kilo, droid, crush, aider, continue, goose, dsh, gemini) at the WaveSpeed LLM gateway')
+    .description('Point a coding agent (claude, codex, antigravity, opencode, openclaw, hermes, cline, qwen, miniagent, kilo, droid, crush, aider, continue, goose, dsh, gemini) at the WaveSpeed LLM gateway')
     .option('--model <id>', `Model to use (default: ${DEFAULT_MODEL})`)
     .option('--dry-run', 'Show what would change without writing anything')
     .option('--undo', "Restore the agent's config to what it was before setup")
@@ -139,7 +161,7 @@ export function registerSetup(program: Command): void {
         const rows = AGENTS.map((a) => ({ agent: a.id, name: a.name, config: shown(a.file), installed: onPath(a.command) }));
         if (opts.json) return emitJson(rows);
         info(chalk.bold('Agents:'));
-        for (const r of rows) info(`  ${chalk.cyan(r.agent.padEnd(9))} ${r.name.padEnd(12)} ${chalk.gray(r.config)}  ${r.installed ? chalk.green('found') : chalk.gray('not on PATH')}`);
+        for (const r of rows) info(`  ${chalk.cyan(r.agent.padEnd(11))} ${r.name.padEnd(12)} ${chalk.gray(r.config)}  ${r.installed ? chalk.green('found') : chalk.gray('not on PATH')}`);
         info('\nRun ' + chalk.cyan('wavespeed setup <agent>') + ' (add --dry-run to preview, --undo to revert).');
         return;
       }
@@ -256,7 +278,7 @@ export function registerSetup(program: Command): void {
       if (!apiKey) return fail('No API key. Run `wavespeed login` first.');
       let model: string;
       try {
-        model = validateModel(opts.model ?? DEFAULT_MODEL);
+        model = validateModel(opts.model ?? (agentId === 'antigravity' ? ANTIGRAVITY_DEFAULT_MODEL : DEFAULT_MODEL));
       } catch (err: any) {
         return fail(err.message);
       }
@@ -297,7 +319,7 @@ export function registerSetup(program: Command): void {
           if (!onPath('cline')) throw new Error('Cline CLI not found. Install it with `npm i -g cline`. (The VS Code extension has no config file; set it up in its settings UI.)');
         } else {
           const base = readJson(agent.file, agent.kind === 'json5');
-          const edits = agent.id === 'claude' ? claudeEdits(model, apiKey) : agent.id === 'openclaw' ? openclawEdits(model, base) : agent.id === 'qwen' ? qwenEdits(model) : agent.id === 'crush' ? crushEdits(model) : agent.id === 'droid' ? droidEdits(model, base) : opencodeEdits(model);
+          const edits = agent.id === 'claude' ? claudeEdits(model, apiKey) : agent.id === 'antigravity' ? antigravityEdits() : agent.id === 'openclaw' ? openclawEdits(model, base) : agent.id === 'qwen' ? qwenEdits(model) : agent.id === 'crush' ? crushEdits(model) : agent.id === 'droid' ? droidEdits(model, base) : opencodeEdits(model);
           const r = applyJson(base, edits);
           previous = r.previous;
           next = JSON.stringify(r.doc, null, 2) + '\n';
@@ -348,15 +370,21 @@ export function registerSetup(program: Command): void {
         userConfig.set('setup', { ...(userConfig.get('setup') ?? {}), [agent.id]: keep });
       }
 
-      const check = opts.check ? await selfCheck(apiKey, model) : null;
+      const check = opts.check ? await (agent.id === 'antigravity' ? geminiNativeCheck(apiKey, model) : selfCheck(apiKey, model)) : null;
       if (opts.json) {
-        emitJson({ agent: agent.id, model, file: agent.file, written: true, check: check ? { ok: check.ok, detail: check.detail } : 'skipped', needs_env: agent.keyInFile ? null : KEY_ENV });
+        emitJson({ agent: agent.id, model, file: agent.file, written: true, check: check ? { ok: check.ok, detail: check.detail } : 'skipped', needs_env: agent.id === 'antigravity' ? Object.keys(antigravityEnv('')) : agent.keyInFile ? null : KEY_ENV });
         if (check && !check.ok) process.exit(1);
         return;
       }
       info(chalk.green(`${exists ? 'Updated' : 'Created'} ${shown(agent.file)}`) + chalk.gray(` (model ${model})`));
       if (check) info(check.ok ? chalk.green(`Verified: streamed reply from ${model} (${check.detail}).`) : chalk.red(`Check failed: ${check.detail}`));
-      if (!agent.keyInFile) {
+      if (agent.id === 'antigravity') {
+        const lines = Object.entries(antigravityEnv('<your key>')).map(([k, v]) =>
+          process.platform === 'win32' ? `setx ${k} "${v}"` : `export ${k}="${v}"`,
+        );
+        info(`\nagy reads the key and endpoint from its environment; set them in the shell that launches it${process.platform === 'win32' ? ' (then open a new terminal)' : ' (add to ~/.zshrc or ~/.bashrc)'}:\n  ${lines.map((l) => chalk.cyan(l)).join('\n  ')}\n  Keys: https://wavespeed.ai/accesskey`);
+        info(chalk.gray('agy shows its own Gemini model list (/model); requests are billed to your WaveSpeed account.'));
+      } else if (!agent.keyInFile) {
         info(`\nThe key is read from ${chalk.bold(KEY_ENV)}; set it in the shell that launches ${agent.command}:\n  ${chalk.cyan(envHint())}\n  Keys: https://wavespeed.ai/accesskey`);
       }
       if (agent.kind === 'gemini') {
