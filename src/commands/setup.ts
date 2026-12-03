@@ -10,6 +10,7 @@ import JSON5 from 'json5';
 import { getApiKey, userConfig } from '../lib/config.js';
 import { clientAttributionHeaders } from '../lib/client-headers.js';
 import { emitJson, emitJsonError, info, setJsonMode } from '../lib/log.js';
+import { runSetupMcp } from './setup-mcp.js';
 import {
   CLAUDE_BASE_URL, DEFAULT_MODEL, KEY_ENV, LLM_BASE_URL, HermesPrevious, JsonPrevious, SeqPrevious,
   aiderValues, applyCodexToml, applyContinueYaml, applyDshPatch, applyHermesYaml, applyGeminiEnv, applyJson, applyYamlScalars, antigravityEdits, antigravityEnv, ANTIGRAVITY_DEFAULT_MODEL, claudeEdits, crushEdits, droidEdits, geminiEdits,
@@ -141,16 +142,23 @@ function envHint(): string {
 
 export function registerSetup(program: Command): void {
   program
-    .command('setup [agent]')
+    .command('setup [agent] [client]')
     .description('Point a coding agent (claude, codex, antigravity, opencode, openclaw, hermes, cline, qwen, miniagent, kilo, droid, crush, aider, continue, goose, dsh, gemini) at the WaveSpeed LLM gateway')
     .option('--model <id>', `Model to use (default: ${DEFAULT_MODEL})`)
     .option('--dry-run', 'Show what would change without writing anything')
     .option('--undo', "Restore the agent's config to what it was before setup")
     .option('-y, --yes', 'Do not ask for confirmation')
     .option('--no-check', 'Skip the live request that verifies the setup')
+    .option('--key', 'setup mcp: use your stored API key instead of signing in through the browser')
     .option('--json', 'Emit JSON')
-    .action(async (agentId: string | undefined, opts: { model?: string; dryRun?: boolean; undo?: boolean; yes?: boolean; check: boolean; json?: boolean }) => {
+    .addHelpText('after', '\nAdd the WaveSpeed MCP server (image/video/audio tools) to an AI client:\n  wavespeed setup mcp [claude|codex|gemini|antigravity|cursor|claude-desktop] [--key]')
+    .action(async (agentId: string | undefined, client: string | undefined, opts: { model?: string; dryRun?: boolean; undo?: boolean; yes?: boolean; check: boolean; key?: boolean; json?: boolean }) => {
       setJsonMode(!!opts.json);
+      if (agentId === 'mcp') return runSetupMcp(client, opts);
+      if (client) {
+        console.error(chalk.red('Error: ') + `Unexpected argument "${client}".`);
+        process.exit(1);
+      }
       const fail = (message: string): never => {
         if (opts.json) emitJsonError(message);
         else console.error(chalk.red('Error: ') + message);
@@ -163,6 +171,7 @@ export function registerSetup(program: Command): void {
         info(chalk.bold('Agents:'));
         for (const r of rows) info(`  ${chalk.cyan(r.agent.padEnd(11))} ${r.name.padEnd(12)} ${chalk.gray(r.config)}  ${r.installed ? chalk.green('found') : chalk.gray('not on PATH')}`);
         info('\nRun ' + chalk.cyan('wavespeed setup <agent>') + ' (add --dry-run to preview, --undo to revert).');
+        info('To add the WaveSpeed MCP server (image, video and audio tools) to an AI client, run ' + chalk.cyan('wavespeed setup mcp') + '.');
         return;
       }
 
