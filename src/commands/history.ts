@@ -62,7 +62,7 @@ export function registerHistory(program: Command): void {
     .option('--status <s>', 'Filter by status (created, processing, completed, failed, cancelled, timeout, deleted)')
     .option('--since <time>', 'Predictions created after this time (ISO or YYYY-MM-DD; at most 3 months before --until)')
     .option('--until <time>', 'Predictions created before this time (ISO or YYYY-MM-DD)')
-    .option('--json', 'Emit JSON: {page, items: [...]}')
+    .option('--json', 'Emit JSON: {page, has_more, items: [...]}')
     .action(async (opts: any) => {
       if (opts.status && !PREDICTION_STATUSES.includes(opts.status)) {
         const msg = `Unknown status "${opts.status}". One of: ${PREDICTION_STATUSES.join(', ')}.`;
@@ -97,7 +97,7 @@ export function registerHistory(program: Command): void {
         console.log();
         console.log(
           chalk.bold(`${items.length} prediction${items.length === 1 ? '' : 's'}`) +
-            chalk.gray(`  · page ${data.page}`) +
+            chalk.gray(`  · page ${data.page}${data.has_more ? '  · more available (--page)' : ''}`) +
             // The silent 24h default made "where did yesterday's runs go?" a
             // recurring surprise; name the window whenever it applies.
             (opts.since || opts.until ? '' : chalk.gray('  · last 24h (widen with --since)')),

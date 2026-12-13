@@ -283,16 +283,16 @@ export interface HistoryQuery {
 
 export async function fetchHistory(
   query: HistoryQuery = {},
-): Promise<{ page: number; items: HistoryItem[] }> {
+): Promise<{ page: number; has_more?: boolean; items: HistoryItem[] }> {
   const now = new Date();
   const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const body: Record<string, unknown> = {
     page: query.page ?? 1,
     page_size: query.pageSize ?? 20,
-    created_after: query.createdAfter ?? oneDayAgo.toISOString(),
-    created_before: query.createdBefore ?? now.toISOString(),
+    start_time: query.createdAfter ?? oneDayAgo.toISOString(),
+    end_time: query.createdBefore ?? now.toISOString(),
   };
-  if (query.model) body.model = query.model;
+  if (query.model) body.model_uuid = query.model;
   if (query.status) body.status = query.status;
   return apiPost('/api/v3/predictions', body);
 }
@@ -526,10 +526,18 @@ export interface UsageStats {
     unit_price?: number;
     total_cost: number;
     total_count?: number;
+    success_count?: number;
+    failed_count?: number;
     last_used_date?: string;
   }>;
-  daily_usage: Array<{ date: string; amount: number; count: number }>;
-  summary: { total_cost: number; total_requests: number; success_requests: number };
+  daily_usage: Array<{
+    date: string;
+    amount: number;
+    total_count: number;
+    success_count: number;
+    failed_count: number;
+  }>;
+  summary: { total_cost: number; total_requests: number; success_requests: number; failed_requests?: number };
 }
 
 export async function fetchUsageStats(

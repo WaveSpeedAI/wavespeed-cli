@@ -55,7 +55,8 @@ export function registerUsage(program: Command): void {
               '    ' +
                 chalk.cyan(m.model_uuid.padEnd(44)) +
                 chalk.green(`$${m.total_cost.toFixed(4)}`.padStart(10)) +
-                (m.total_count ? chalk.gray(`  ×${m.total_count}`) : ''),
+                (m.total_count ? chalk.gray(`  ×${m.total_count}`) : '') +
+                (m.failed_count ? chalk.gray(` (${m.failed_count} failed)`) : ''),
             );
           }
           if (models.length > 15) console.log(chalk.gray(`    … ${models.length - 15} more (use --json)`));
