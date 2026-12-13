@@ -519,25 +519,21 @@ export async function fetchBillings(
   return apiPost('/api/v3/billings/search', body);
 }
 
+export interface UsageCounts {
+  total_cost: number;
+  total_count: number;
+  success_count: number;
+  failed_count: number;
+}
+
 export interface UsageStats {
-  per_model_usage: Array<{
-    model_uuid: string;
-    model_type?: string;
-    unit_price?: number;
-    total_cost: number;
-    total_count?: number;
-    success_count?: number;
-    failed_count?: number;
-    last_used_date?: string;
-  }>;
-  daily_usage: Array<{
-    date: string;
-    amount: number;
-    total_count: number;
-    success_count: number;
-    failed_count: number;
-  }>;
-  summary: { total_cost: number; total_requests: number; success_requests: number; failed_requests?: number };
+  per_model_usage: Array<
+    UsageCounts & { model_uuid: string; model_type?: string; base_price?: number; last_used_date?: string }
+  >;
+  daily_usage: Array<
+    UsageCounts & { date: string; per_model_usage: Array<UsageCounts & { model_uuid: string }> }
+  >;
+  summary: UsageCounts;
 }
 
 export async function fetchUsageStats(

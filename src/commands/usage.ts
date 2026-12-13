@@ -30,7 +30,7 @@ export function registerUsage(program: Command): void {
         }
 
         const s = stats.summary;
-        const failed = s.total_requests - s.success_requests;
+        const failed = s.failed_count;
         console.log();
         console.log(
           chalk.bold('Usage ') +
@@ -42,8 +42,8 @@ export function registerUsage(program: Command): void {
         console.log(
           '  ' +
             chalk.gray('requests:      ') +
-            chalk.white(`${s.total_requests}`) +
-            chalk.gray(`  (${s.success_requests} ok, ${failed} failed)`),
+            chalk.white(`${s.total_count}`) +
+            chalk.gray(`  (${s.success_count} ok, ${failed} failed)`),
         );
         console.log();
 
