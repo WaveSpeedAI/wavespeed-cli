@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripPeSignature } from './strip-pe-signature.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -46,6 +47,7 @@ execFileSync(process.execPath, ['--experimental-sea-config', seaConfig], { stdio
 fs.copyFileSync(process.execPath, out);
 fs.chmodSync(out, 0o755);
 if (process.platform === 'darwin') execFileSync('codesign', ['--remove-signature', out]);
+if (win) stripPeSignature(out);
 const postject = path.join(root, 'node_modules', 'postject', 'dist', 'cli.js');
 const args = [postject, out, 'NODE_SEA_BLOB', blob, '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'];
 if (process.platform === 'darwin') args.push('--macho-segment-name', 'NODE_SEA');
