@@ -4,6 +4,21 @@ import ora from 'ora';
 import { fetchUsageStats } from '../lib/api.js';
 import { toIso } from '../lib/time.js';
 
+const DAY_MS = 24 * 3600 * 1000;
+
+/** The window `usage` asks for. The API keeps usage per UTC date and counts both end dates, so the default
+ * "last 7 days" is the end date and the 6 UTC dates before it (not now minus 7 x 24 h, which spans 8 dates).
+ * Without --until the end is now; without --since the start is 6 dates before the end's date. */
+export function usageWindow(since: string | undefined, until: string | undefined, now: Date): { start: string; end: string } {
+  const end = until ? toIso(until, true) : now.toISOString();
+  const endDay = Date.parse(end.slice(0, 10) + 'T00:00:00Z');
+  const start = since ? toIso(since) : new Date(endDay - 6 * DAY_MS).toISOString();
+  if (Date.parse(start) > Date.parse(end)) {
+    throw new Error(`--since (${start.slice(0, 10)}) is after --until (${end.slice(0, 10)}).`);
+  }
+  return { start, end };
+}
+
 export function registerUsage(program: Command): void {
   program
     .command('usage')
@@ -15,11 +30,7 @@ export function registerUsage(program: Command): void {
     .action(async (opts: any) => {
       const spinner = !opts.json ? ora('Fetching usage…').start() : null;
       try {
-        const now = new Date();
-        const start = opts.since
-          ? toIso(opts.since)
-          : new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
-        const end = opts.until ? toIso(opts.until, true) : now.toISOString();
+        const { start, end } = usageWindow(opts.since, opts.until, new Date());
 
         const stats = await fetchUsageStats(start, end, opts.model);
         spinner?.stop();
