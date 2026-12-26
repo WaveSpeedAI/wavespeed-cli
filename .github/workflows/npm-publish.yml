@@ -68,7 +68,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
+          # The build's node is embedded in the executable. 24.24.0 yields a darwin-x64 binary that
+          # does not start (nodejs/node#68460); move this once that is fixed.
+          node-version: '24.23.0'
       - run: npm ci
       - run: node scripts/build-binary.mjs build/${{ matrix.asset }}
       - name: Smoke test
