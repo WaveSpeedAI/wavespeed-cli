@@ -1,6 +1,6 @@
 // The image and video models the dedicated generate/edit tools offer: the
 // same list, in the same order, as the WaveSpeed /chat page (api-dashboard
-// lib/media-models.ts, checked 2026-11-10). The first of each is the default.
+// lib/media-models.ts, checked 2026-12-26). The first of each is the default.
 // This is a vendored copy: when /chat changes its models, change this file and
 // its test (src/lib/media-models.test.ts) with it. Capabilities mirror the
 // endpoints' input schemas; the tools still fit every request to the live

@@ -25,18 +25,18 @@ For plain image and video work, use the shortcuts. For anything else (audio, 3D,
 They use the same models as the WaveSpeed /chat page and pick the endpoint (text, image, reference, edit) from the inputs you give. In the prompt, refer to media as `@image 1`, `@video 1`, `@audio 1`, in the order given ("put the product in @image 1 into the kitchen in @image 2").
 
 - **Price first for videos:** CLI `--estimate --json`, MCP `estimate_only: true`. It returns the endpoint, the exact request and the price, and submits nothing.
-- **Models:** pass `-m` / `model` only when the user names one; a named model is never switched. Without it the default is used, or another model only when the default cannot take the inputs.
-- **Options:** `--aspect-ratio`, `--resolution`, `--duration` (CLI) or the same fields (MCP). Set them only when the user asks; values are snapped to what the model supports, and every change is reported.
+- **Models:** pass `-m` / `model` only when the user names one; without it the default is used. The model is never switched: inputs it cannot take are an error that names the models that can.
+- **Options:** `--aspect-ratio`, `--resolution`, `--duration` (CLI) or the same fields (MCP). Set them only when the user asks; a value the model does not offer is an error that lists what it takes.
 - CLI: add `--json` to read the result, `--download` to save files.
 
 ### Default models
 
 | | Default | Alternatives (`-m` / `model`) |
 |---|---|---|
-| Image | `seedream-5-5` (Seedream 5.5) | `seedream-5-pro`, `gpt-image-2.6` (GPT Image 2.6, the model behind ChatGPT Images 2.6; strong at text and photorealism), `gpt-image-2.5`, `nano-banana-3`, `nano-banana-2.1`, `nano-banana-pro`, `nano-banana-2`, `gpt-image-2` |
-| Video | `wan-3.0` (Wan 3.0: 2-30 s, 480p to 1080p, extends) | `wan-3.0-prime`, `happywan`, `happywan-prime` (HappyWan, Alibaba's all-in-one model: up to 45 s, 21:9, 480p to 1080p, 4k on Prime only, up to 50 images, 10 videos and 10 audios as references), `seedance-2.5` (480p to 4k, extends), `seedance-2.5-turbo` (720p / 1080p, no extend), `seedance-2.5-flash` (cheaper and faster: 480p to 4k, 1080p and 4k upscaled, extends), `seedance-2.5-flash-turbo` (720p / 1080p, no extend), `kling-4.0`, `minimax-h3` (cheap and fast, native stereo audio; defaults to 768p, its counterpart of 720p), older Seedance 2.0 tiers |
+| Image | `seedream-5-5` (Seedream 5.5) | `seedream-5-pro`, `nano-banana-3`, `nano-banana-2.1`, `nano-banana-2`, `nano-banana-pro`, `gpt-image-2.6` (GPT Image 2.6, the model behind ChatGPT Images 2.6; strong at text and photorealism), `gpt-image-2.5`, `gpt-image-2` |
+| Video | `happywan` (HappyWan, Alibaba's all-in-one model: 2-45 s, 21:9, 480p to 1080p, up to 50 images, 10 videos and 10 audios as references, extends) | `happywan-prime` (adds 4k), `wan-3.0` (2-30 s, 480p to 1080p, extends), `wan-3.0-prime`, `seedance-2.6` (4-30 s, native 720p, 1080p and 4k, extends), `seedance-2.6-flash` (cheaper and faster: 720p / 1080p, extends), `seedance-2.5` (480p to 4k, extends), `seedance-2.5-turbo` (720p / 1080p, no extend), `seedance-2.5-flash` (cheaper and faster: 480p to 4k, 1080p and 4k upscaled, extends), `seedance-2.5-flash-turbo` (720p / 1080p, no extend), older Seedance 2.0 tiers, `kling-4.0`, `minimax-h3` (cheap and fast, native stereo audio; defaults to 768p, its counterpart of 720p) |
 
-Video resolution is 720p unless the user asks for another (MiniMax H3: 768p). Offer 480p for a cheaper draft. Seedance 2.5 Flash is asked for 1080p or 4k like any other model; it makes 720p natively and upscales above that.
+Video resolution is 720p unless the user asks for another (MiniMax H3: 768p). Offer 480p for a cheaper draft (Seedance 2.6 and Kling 4.0 start at 720p). Seedance 2.5 Flash is asked for 1080p or 4k like any other model; it makes 720p natively and upscales above that.
 
 ## Everything else: the generic run
 
