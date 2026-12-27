@@ -56,7 +56,7 @@ export function registerHistory(program: Command): void {
   program
     .command('history')
     .description('List your recent predictions (default: last 24h; the API keeps only the last 3 months searchable)')
-    .option('--page <n>', 'Page number (the API serves at most page 100)', '1')
+    .option('--page <n>', 'Page number (at most 100; narrow --since/--until to read further)', '1')
     .option('--limit <n>', 'Page size (1-100)', '20')
     .option('--model <id>', 'Filter by model ID')
     .option('--status <s>', 'Filter by status (created, processing, completed, failed, cancelled, timeout, deleted)')
@@ -97,7 +97,7 @@ export function registerHistory(program: Command): void {
         console.log();
         console.log(
           chalk.bold(`${items.length} prediction${items.length === 1 ? '' : 's'}`) +
-            chalk.gray(`  · page ${data.page}${data.has_more ? '  · more available (--page)' : ''}`) +
+            chalk.gray(`  · page ${data.page}${data.has_more ? `  · more available (${data.page < 100 ? '--page' : 'narrow --since/--until'})` : ''}`) +
             // The silent 24h default made "where did yesterday's runs go?" a
             // recurring surprise; name the window whenever it applies.
             (opts.since || opts.until ? '' : chalk.gray('  · last 24h (widen with --since)')),

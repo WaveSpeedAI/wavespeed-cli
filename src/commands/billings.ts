@@ -21,7 +21,7 @@ export function registerBillings(program: Command): void {
   program
     .command('billings')
     .description('List itemized charges and refunds (billing records; the API covers at most the last 3 months)')
-    .option('--page <n>', 'Page number', '1')
+    .option('--page <n>', 'Page number (at most 100; narrow --since/--until to read further)', '1')
     .option('--limit <n>', 'Page size (1-100)', '20')
     .option('--type <t>', 'Filter by type: deduct or refund')
     .option('--model <id>', 'Filter by model ID, as passed to `run` (e.g. bytedance/seedream-v5.0-pro)')
@@ -52,7 +52,7 @@ export function registerBillings(program: Command): void {
         console.log();
         console.log(
           chalk.bold(`${items.length} record${items.length === 1 ? '' : 's'}`) +
-            chalk.gray(`  · page ${data.page}${data.has_more ? '  · more available (--page)' : ''}`),
+            chalk.gray(`  · page ${data.page}${data.has_more ? `  · more available (${data.page < 100 ? '--page' : 'narrow --since/--until'})` : ''}`),
         );
         console.log();
 
